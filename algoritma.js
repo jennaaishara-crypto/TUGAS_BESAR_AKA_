@@ -1,15 +1,5 @@
 "use strict";
 
-/*
- * algoritma.js
- * Implementasi murni Binary Search Iteratif dan Rekursif.
- */
-
-function normalisasiKunci(nilai) {
-  if (typeof nilai === "number") return nilai;
-  if (nilai == null) return "";
-  return String(nilai).trim().toLowerCase();
-}
 
 function bandingkanKunci(kunciA, kunciB) {
   var keduaAngka = typeof kunciA === "number" && typeof kunciB === "number";
