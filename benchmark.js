@@ -1,10 +1,5 @@
 "use strict";
 
-/*
- * benchmark.js
- * Parser CSV, pemuatan dataset terurut, demo pencarian, dan mesin benchmark.
- */
-
 var stateDataset = {
   sudahDimuat: false,
   namaFile: "",
