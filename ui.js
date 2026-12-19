@@ -1,12 +1,5 @@
 "use strict";
 
-/*
- * ui.js
- * Pengendali antarmuka editorial workbench, dark mode berbasis variabel JS,
- * stepper 3 tahap, visualisasi Chart.js per skenario, ekspor PNG berlatar putih,
- * dan generator ringkasan laporan LMS.
- */
-
 var modeGelap = false;
 var instansiGrafik = [];
 var hasilBenchmarkTerakhir = null;
