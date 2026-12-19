@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Analisis Kompleksitas Binary Search: Iteratif vs Rekursif</title>
+    <meta
+      name="description"
+      content="Workbench akademik interaktif untuk membandingkan performa empiris, langkah perbandingan, dan call stack Binary Search iteratif vs rekursif pada dataset CSV terurut."
+    />
+    <meta property="og:title" content="Analisis Kompleksitas Binary Search: Iteratif vs Rekursif" />
+    <meta
+      property="og:description"
+      content="Workbench akademik interaktif untuk membandingkan performa empiris, langkah perbandingan, dan call stack Binary Search iteratif vs rekursif pada dataset CSV terurut."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#awal" class="brand-mark">Workbench Kompleksitas</a>
+        <nav class="topbar-nav" aria-label="Navigasi Utama">
+          <a href="#panel-dataset" class="nav-link">Dataset</a>
+          <a href="#panel-demo" class="nav-link">Demo</a>
+          <a href="#panel-benchmark" class="nav-link">Benchmark</a>
+        </nav>
+        <button type="button" id="tombolTema" class="theme-toggle" aria-pressed="false">
+          <span id="ikonTema" aria-hidden="true">☾</span>
+          <span id="teksTema">Mode Gelap</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="awal" class="workbench-container">
+      <section class="hero-header">
+        <div class="hero-kicker">
+          <span>Tugas Besar Analisis Kompleksitas Algoritma</span>
+          <span aria-hidden="true">·</span>
+          <span>Semester Ganjil 2026/2027</span>
+          <span aria-hidden="true">·</span>
+          <span>Workbench Eksperimen Empiris</span>
+        </div>
+        <h1 class="hero-title">Analisis Kompleksitas Binary Search: Iteratif vs Rekursif</h1>
+        <p class="hero-subtitle">
+          Lingkungan uji terstruktur untuk membandingkan efisiensi waktu eksekusi, jumlah perbandingan, dan kedalaman
+          <em>call stack</em> antara implementasi Binary Search iteratif dan rekursif pada data terurut berformat CSV.
+        </p>
+        <div class="legend-inline">
+          <span class="legend-item">
+            <span class="swatch swatch-iteratif" aria-hidden="true"></span>
+            Iteratif (Biru · Ruang O(1))
+          </span>
+          <span class="legend-item">
+            <span class="swatch swatch-rekursif" aria-hidden="true"></span>
+            Rekursif (Merah/Oranye · Ruang O(log n))
+          </span>
+        </div>
+      </section>
+
+      <!-- Stepper 3 Tahap -->
+      <nav class="stepper-bar" aria-label="Tahapan Eksperimen">
+        <a href="#panel-dataset" id="step-1" class="step-item step-active">
+          <span class="step-num">1</span>
+          <span class="step-text">
+            <span class="step-title">Muat Dataset</span>
+            <span class="step-desc">Unggah CSV &amp; urutkan kunci</span>
+          </span>
+        </a>
+        <a href="#panel-demo" id="step-2" class="step-item step-locked">
+          <span class="step-num">2</span>
+          <span class="step-text">
+            <span class="step-title">Demo Pencarian</span>
+            <span class="step-desc">Uji kasus tunggal &amp; langkah</span>
+          </span>
+        </a>
+        <a href="#panel-benchmark" id="step-3" class="step-item step-locked">
+          <span class="step-num">3</span>
+          <span class="step-text">
+            <span class="step-title">Benchmark</span>
+            <span class="step-desc">Kurva O(log n) &amp; ekspor PNG</span>
+          </span>
+        </a>
+      </nav>
+
+      <!-- Langkah 1: Muat Dataset CSV -->
+      <section id="panel-dataset" class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-kicker">Langkah 01</div>
+            <h2 class="panel-title">Muat Dataset CSV</h2>
+            <p class="panel-subtitle">
+              Unggah berkas CSV berisi daftar berita atau entitas teks/numerik. Sistem otomatis mendeteksi kolom kunci
+              dan mengurutkannya secara menaik agar memenuhi prasyarat Binary Search.
+            </p>
+          </div>
+        </div>
+
+        <div id="dropzoneCSV" class="dropzone">
+          <input type="file" id="inputFile" class="dropzone-input" accept=".csv,text/csv" aria-label="Pilih berkas CSV" />
+          <div class="dropzone-content">
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <p class="dropzone-title">Seret &amp; lepaskan berkas CSV di sini, atau klik untuk memilih berkas</p>
+            <p class="dropzone-hint">Mendukung pemisah koma (,), titik koma (;), serta kolom bertanda kutip.</p>
+          </div>
+        </div>
+
+        <div class="upload-actions">
+          <span class="upload-note">Belum menyiapkan berkas CSV? Muat contoh dataset berita 5.000 baris untuk langsung menguji.</span>
+          <button type="button" id="tombolContohCSV" class="btn btn-secondary btn-sm">
+            Muat Contoh Dataset (5.000 Baris)
+          </button>
+        </div>
+
+        <div id="status" class="status-alert status-info" role="status" aria-live="polite">
+          <span class="status-badge-label">INFO</span>
+          <span>Menunggu berkas CSV. Panel Demo Pencarian dan Benchmark akan terbuka otomatis setelah dataset dimuat.</span>
+        </div>
+
+        <div id="infoMaks" class="info-maks hidden"></div>
+      </section>
+
+      <!-- Langkah 2: Demo Pencarian -->
+      <section id="panel-demo" class="panel panel-terkunci" aria-disabled="true">
+        <div class="panel-header">
+          <div>
+            <div class="panel-kicker">Langkah 02</div>
+            <h2 class="panel-title">Demo Pencarian Tunggal</h2>
+            <p class="panel-subtitle">
+              Verifikasi akurasi pencarian, jumlah perbandingan aktual, dan bandingkan terhadap batas teoritis ⌈log₂ n⌉.
+            </p>
+          </div>
+          <div id="kunciDemo" class="lock-notice">Terkunci · Muat CSV terlebih dahulu</div>
+        </div>
+
+        <div class="panel-body-controls">
+          <form id="formDemo" class="form-grid form-grid-demo" onsubmit="return false;">
+            <div class="field">
+              <label for="inputCari">Kata Kunci / Judul Berita</label>
+              <input
+                type="text"
+                id="inputCari"
+                placeholder="Masukkan judul persis atau klik Acak..."
+                autocomplete="off"
+                disabled
+              />
+            </div>
+
+            <div class="field">
+              <label for="modeDemo">Mode Algoritma</label>
+              <select id="modeDemo" disabled>
+                <option value="keduanya" selected>Keduanya (Iteratif vs Rekursif)</option>
+                <option value="iteratif">Iteratif Saja</option>
+                <option value="rekursif">Rekursif Saja</option>
+              </select>
+            </div>
+
+            <button type="button" id="tombolAcak" class="btn btn-secondary" disabled>Acak</button>
+            <button type="submit" id="tombolCari" class="btn btn-primary" disabled>Cari Berita</button>
+          </form>
+
+          <div id="hasilDemo" class="demo-result-area">
+            <div class="empty-state">
+              Masukkan kata kunci atau gunakan tombol <strong>Acak</strong> lalu klik <strong>Cari Berita</strong> untuk melihat hasil perbandingan.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Langkah 3: Benchmark Kompleksitas -->
+      <section id="panel-benchmark" class="panel panel-terkunci" aria-disabled="true">
+        <div class="panel-header">
+          <div>
+            <div class="panel-kicker">Langkah 03</div>
+            <h2 class="panel-title">Benchmark Empiris Iteratif vs Rekursif</h2>
+            <p class="panel-subtitle">
+              Ukur pertumbuhan waktu eksekusi dan langkah pada beragam ukuran masukan n serta skenario kasus terbaik, rata-rata, dan terburuk.
+            </p>
+          </div>
+          <div id="kunciBenchmark" class="lock-notice">Terkunci · Muat CSV terlebih dahulu</div>
+        </div>
+
+        <div class="panel-body-controls">
+          <form id="formBenchmark" class="form-grid form-grid-bench" onsubmit="return false;">
+            <div class="field">
+              <label for="pilihMode">Metrik Grafik</label>
+              <select id="pilihMode" disabled>
+                <option value="waktu" selected>Waktu Eksekusi (ms)</option>
+                <option value="langkah">Jumlah Langkah</option>
+                <option value="keduanya">Keduanya (Waktu &amp; Langkah)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="pilihSkenario">Skenario Uji</label>
+              <select id="pilihSkenario" disabled>
+                <option value="semua" selected>Semua Skenario</option>
+                <option value="best">Best Case (Tengah)</option>
+                <option value="average">Average Case (Acak)</option>
+                <option value="worst">Worst Case (Tidak Ada)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="inputUkuran">Ukuran n (dipisah koma)</label>
+              <input
+                type="text"
+                id="inputUkuran"
+                class="mono-input"
+                value="1, 10, 20, 50, 100, 250, 500, 1000, 2500, 5000, 10000"
+                disabled
+              />
+            </div>
+
+            <div class="field">
+              <label for="inputUlang">Jumlah Ulang</label>
+              <input type="number" id="inputUlang" class="mono-input" value="1000" min="1" max="50000" disabled />
+            </div>
+
+            <button type="submit" id="tombolJalan" class="btn btn-primary" disabled>Jalankan Benchmark</button>
+          </form>
+
+          <div id="hasil" class="benchmark-output">
+            <div class="empty-state">
+              Atur variasi ukuran n dan skenario di atas, lalu klik <strong>Jalankan Benchmark</strong> untuk menghasilkan ringkasan, tabel selisih, dan grafik PNG.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="site-footer">
+        <span>Mata Kuliah Analisis Kompleksitas Algoritma · Tugas Besar Semester Ganjil 2026/2027</span>
+        <span>Aplikasi Web Statis Murni · Binary Search Iteratif vs Rekursif</span>
+      </footer>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="algoritma.js"></script>
+    <script src="benchmark.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>
