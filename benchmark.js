@@ -2,8 +2,7 @@
 
 /*
  * benchmark.js
- * Parser CSV, pemuatan dataset terurut, demo pencarian interaktif,
- * dan mesin benchmark Iteratif vs Rekursif (Best, Average, Worst Case).
+ * Parser CSV, pemuatan dataset terurut, demo pencarian, dan mesin benchmark.
  */
 
 var stateDataset = {
@@ -17,233 +16,106 @@ var stateDataset = {
   maksPerbandingan: 0
 };
 
-function deteksiPemisahCSV(teks) {
-  var barisPertama = "";
-  var dalamKutip = false;
-  for (var i = 0; i < teks.length; i++) {
-    var ch = teks.charAt(i);
-    if (ch === "\"") {
-      dalamKutip = !dalamKutip;
-    } else if ((ch === "\n" || ch === "\r") && !dalamKutip) {
-      if (barisPertama.trim().length > 0) {
-        break;
-      }
-    } else {
-      barisPertama += ch;
-    }
-  }
-
-  var jumlahKoma = 0;
-  var jumlahTitikKoma = 0;
-  var jumlahTab = 0;
-  dalamKutip = false;
-
-  for (var j = 0; j < barisPertama.length; j++) {
-    var c = barisPertama.charAt(j);
-    if (c === "\"") {
-      dalamKutip = !dalamKutip;
-    } else if (!dalamKutip) {
-      if (c === ",") jumlahKoma++;
-      else if (c === ";") jumlahTitikKoma++;
-      else if (c === "\t") jumlahTab++;
-    }
-  }
-
-  if (jumlahTitikKoma > jumlahKoma && jumlahTitikKoma >= jumlahTab) {
-    return ";";
-  }
-  if (jumlahTab > jumlahKoma && jumlahTab > jumlahTitikKoma) {
-    return "\t";
-  }
+function deteksiPemisahCSV(barisPertama) {
+  var koma = (barisPertama.match(/,/g) || []).length;
+  var titikKoma = (barisPertama.match(/;/g) || []).length;
+  var tab = (barisPertama.match(/\t/g) || []).length;
+  if (titikKoma > koma && titikKoma >= tab) return ";";
+  if (tab > koma && tab > titikKoma) return "\t";
   return ",";
 }
 
-function parseCSV(teksCSV) {
-  if (typeof teksCSV !== "string" || teksCSV.trim().length === 0) {
-    return { header: [], baris: [] };
-  }
-
-  var bersih = teksCSV;
-  if (bersih.charCodeAt(0) === 0xfeff) {
-    bersih = bersih.slice(1);
-  }
-
-  var pemisah = deteksiPemisahCSV(bersih);
-  var semuaBaris = [];
-  var barisSaatIni = [];
-  var kolomSaatIni = "";
+function pecahBarisCSV(baris, pemisah) {
+  var hasil = [];
+  var kolom = "";
   var dalamKutip = false;
 
-  for (var i = 0; i < bersih.length; i++) {
-    var ch = bersih.charAt(i);
-    var lanjut = bersih.charAt(i + 1);
-
-    if (dalamKutip) {
-      if (ch === "\"") {
-        if (lanjut === "\"") {
-          kolomSaatIni += "\"";
-          i++;
-        } else {
-          dalamKutip = false;
-        }
-      } else {
-        kolomSaatIni += ch;
-      }
+  for (var i = 0; i < baris.length; i++) {
+    var ch = baris[i];
+    if (ch === "\"" && dalamKutip && baris[i + 1] === "\"") {
+      kolom += "\"";
+      i++;
+    } else if (ch === "\"") {
+      dalamKutip = !dalamKutip;
+    } else if (ch === pemisah && !dalamKutip) {
+      hasil.push(kolom.trim());
+      kolom = "";
     } else {
-      if (ch === "\"") {
-        dalamKutip = true;
-      } else if (ch === pemisah) {
-        barisSaatIni.push(kolomSaatIni.trim());
-        kolomSaatIni = "";
-      } else if (ch === "\r") {
-        if (lanjut === "\n") {
-          i++;
-        }
-        barisSaatIni.push(kolomSaatIni.trim());
-        if (barisSaatIni.some(function (sel) { return sel.length > 0; })) {
-          semuaBaris.push(barisSaatIni);
-        }
-        barisSaatIni = [];
-        kolomSaatIni = "";
-      } else if (ch === "\n") {
-        barisSaatIni.push(kolomSaatIni.trim());
-        if (barisSaatIni.some(function (sel) { return sel.length > 0; })) {
-          semuaBaris.push(barisSaatIni);
-        }
-        barisSaatIni = [];
-        kolomSaatIni = "";
-      } else {
-        kolomSaatIni += ch;
-      }
+      kolom += ch;
     }
   }
+  hasil.push(kolom.trim());
+  return hasil;
+}
 
-  if (kolomSaatIni.length > 0 || barisSaatIni.length > 0) {
-    barisSaatIni.push(kolomSaatIni.trim());
-    if (barisSaatIni.some(function (sel) { return sel.length > 0; })) {
-      semuaBaris.push(barisSaatIni);
-    }
-  }
-
-  if (semuaBaris.length === 0) {
+function parseCSV(teksCSV) {
+  if (typeof teksCSV !== "string" || !teksCSV.trim()) {
     return { header: [], baris: [] };
   }
 
-  var barisAwal = semuaBaris[0];
-  var kataHeaderUmum = [
-    "id", "judul", "title", "headline", "berita", "nama", "name",
-    "kategori", "category", "tanggal", "date", "sumber", "source", "url", "link", "isi", "content"
-  ];
-  var terdeteksiHeader = barisAwal.some(function (kolom) {
-    var k = kolom.toLowerCase().replace(/[^a-z0-9_]/g, "");
-    return kataHeaderUmum.indexOf(k) !== -1;
+  var barisMentah = teksCSV.replace(/^\uFEFF/, "").split(/\r?\n/).filter(function (b) {
+    return b.trim().length > 0;
   });
-
-  if (terdeteksiHeader || semuaBaris.length > 1) {
-    var header = barisAwal.map(function (h, idx) {
-      return h && h.length > 0 ? h : "kolom_" + (idx + 1);
-    });
-    var isiBaris = terdeteksiHeader ? semuaBaris.slice(1) : semuaBaris;
-    if (!terdeteksiHeader) {
-      header = barisAwal.map(function (_, idx) {
-        return idx === 0 ? "judul" : "kolom_" + (idx + 1);
-      });
-    }
-    return { header: header, baris: isiBaris };
+  if (barisMentah.length === 0) {
+    return { header: [], baris: [] };
   }
 
-  return {
-    header: ["judul"],
-    baris: semuaBaris
-  };
+  var pemisah = deteksiPemisahCSV(barisMentah[0]);
+  var semuaBaris = barisMentah.map(function (b) {
+    return pecahBarisCSV(b, pemisah);
+  });
+
+  var kataHeader = ["id", "judul", "title", "headline", "berita", "nama", "name", "kategori", "category", "tanggal", "date"];
+  var adaHeader = semuaBaris[0].some(function (k) {
+    return kataHeader.indexOf(k.toLowerCase().replace(/[^a-z0-9_]/g, "")) !== -1;
+  });
+
+  var header = semuaBaris[0].map(function (h, i) {
+    return adaHeader && h ? h : (i === 0 ? "judul" : "kolom_" + (i + 1));
+  });
+  return { header: header, baris: adaHeader ? semuaBaris.slice(1) : semuaBaris };
 }
 
-function cariIndeksKolom(header, kandidatNama) {
+function cariIndeksKolom(header, kandidat) {
   for (var i = 0; i < header.length; i++) {
     var norm = header[i].toLowerCase().replace(/[^a-z0-9]/g, "");
-    for (var j = 0; j < kandidatNama.length; j++) {
-      if (norm === kandidatNama[j] || norm.indexOf(kandidatNama[j]) !== -1) {
-        return i;
-      }
+    for (var j = 0; j < kandidat.length; j++) {
+      if (norm === kandidat[j] || norm.indexOf(kandidat[j]) !== -1) return i;
     }
   }
   return -1;
 }
 
-function pilihKolomUtama(header, baris) {
-  var idxJudul = cariIndeksKolom(header, [
-    "judul", "title", "headline", "berita", "nama", "name", "topik", "subject"
-  ]);
-  if (idxJudul !== -1) {
-    return idxJudul;
-  }
-
-  if (header.length === 1) {
-    return 0;
-  }
-
-  var sampleLimit = Math.min(baris.length, 50);
-  var panjangRata = new Array(header.length).fill(0);
-  var hanyaAngka = new Array(header.length).fill(true);
-
-  for (var r = 0; r < sampleLimit; r++) {
-    for (var c = 0; c < header.length; c++) {
-      var val = (baris[r][c] || "").trim();
-      panjangRata[c] += val.length;
-      if (val.length > 0 && !/^\d+$/.test(val)) {
-        hanyaAngka[c] = false;
-      }
-    }
-  }
-
-  var terbaik = 0;
-  var skorTerbaik = -1;
-  for (var col = 0; col < header.length; col++) {
-    var skor = panjangRata[col] + (hanyaAngka[col] ? -1000 : 100);
-    if (skor > skorTerbaik) {
-      skorTerbaik = skor;
-      terbaik = col;
-    }
-  }
-  return terbaik;
-}
-
 function muatData(teksCSV, namaFile) {
-  var hasilParse = parseCSV(teksCSV);
-  if (!hasilParse.baris || hasilParse.baris.length === 0) {
+  var parsed = parseCSV(teksCSV);
+  if (!parsed.baris.length) {
     throw new Error("File CSV kosong atau tidak memiliki baris data yang valid.");
   }
 
-  var header = hasilParse.header;
-  var baris = hasilParse.baris;
-  var idxJudul = pilihKolomUtama(header, baris);
+  var header = parsed.header;
+  var idxJudul = cariIndeksKolom(header, ["judul", "title", "headline", "berita", "nama", "name", "topik", "subject"]);
+  if (idxJudul === -1) idxJudul = 0;
+
   var idxId = cariIndeksKolom(header, ["id", "kode", "no", "nomor"]);
-  var idxKategori = cariIndeksKolom(header, ["kategori", "category", "topik", "rubrik", "tag"]);
-  var idxTanggal = cariIndeksKolom(header, ["tanggal", "date", "waktu", "published"]);
+  var idxKat = cariIndeksKolom(header, ["kategori", "category", "topik", "rubrik", "tag"]);
+  var idxTgl = cariIndeksKolom(header, ["tanggal", "date", "waktu", "published"]);
 
   var daftarBersih = [];
-  for (var i = 0; i < baris.length; i++) {
-    var row = baris[i];
-    var nilaiJudul = (row[idxJudul] || "").trim();
-    if (!nilaiJudul) {
-      continue;
-    }
-
-    var idItem = idxId !== -1 && row[idxId] ? row[idxId].trim() : String(i + 1);
-    var kategoriItem = idxKategori !== -1 && row[idxKategori] ? row[idxKategori].trim() : "Umum";
-    var tanggalItem = idxTanggal !== -1 && row[idxTanggal] ? row[idxTanggal].trim() : "-";
+  for (var i = 0; i < parsed.baris.length; i++) {
+    var row = parsed.baris[i];
+    var judul = (row[idxJudul] || "").trim();
+    if (!judul) continue;
 
     daftarBersih.push({
-      indeksAsli: i + 1,
-      id: idItem,
-      judul: nilaiJudul,
-      kategori: kategoriItem,
-      tanggal: tanggalItem,
-      kunciCari: normalisasiKunci(nilaiJudul)
+      id: idxId !== -1 && row[idxId] ? row[idxId] : String(i + 1),
+      judul: judul,
+      kategori: idxKat !== -1 && row[idxKat] ? row[idxKat] : "Umum",
+      tanggal: idxTgl !== -1 && row[idxTgl] ? row[idxTgl] : "-",
+      kunciCari: normalisasiKunci(judul)
     });
   }
 
-  if (daftarBersih.length === 0) {
+  if (!daftarBersih.length) {
     throw new Error("Tidak ada baris dengan nilai kunci pencarian yang valid pada file CSV.");
   }
 
@@ -260,21 +132,15 @@ function muatData(teksCSV, namaFile) {
   stateDataset.batasTeoritis = hitungBatasTeoritis(daftarBersih.length);
   stateDataset.maksPerbandingan = hitungMaksPerbandingan(daftarBersih.length);
 
-  var contoh = [];
-  if (daftarBersih.length > 0) {
-    contoh.push(daftarBersih[0].judul);
-    if (daftarBersih.length > 2) {
-      contoh.push(daftarBersih[Math.floor(daftarBersih.length / 2)].judul);
-    }
-    if (daftarBersih.length > 1) {
-      contoh.push(daftarBersih[daftarBersih.length - 1].judul);
-    }
-  }
+  var n = daftarBersih.length;
+  var contoh = [daftarBersih[0].judul];
+  if (n > 2) contoh.push(daftarBersih[Math.floor(n / 2)].judul);
+  if (n > 1) contoh.push(daftarBersih[n - 1].judul);
 
   return {
     ok: true,
     namaFile: stateDataset.namaFile,
-    jumlah: daftarBersih.length,
+    jumlah: n,
     kolomKunci: stateDataset.kolomKunci,
     batasTeoritis: stateDataset.batasTeoritis,
     maksPerbandingan: stateDataset.maksPerbandingan,
@@ -282,8 +148,14 @@ function muatData(teksCSV, namaFile) {
   };
 }
 
+function ukurRataWaktuDemo(fn, ulang) {
+  var t0 = performance.now();
+  for (var i = 0; i < ulang; i++) fn();
+  return (performance.now() - t0) / ulang;
+}
+
 function cariBeritaDemo(kueri, modeDemo) {
-  if (!stateDataset.sudahDimuat || stateDataset.dataTerurut.length === 0) {
+  if (!stateDataset.sudahDimuat || !stateDataset.dataTerurut.length) {
     throw new Error("Dataset belum dimuat. Silakan unggah file CSV terlebih dahulu.");
   }
 
@@ -292,37 +164,24 @@ function cariBeritaDemo(kueri, modeDemo) {
     throw new Error("Masukkan judul atau kata kunci pencarian terlebih dahulu.");
   }
 
+  var targetCari = normalisasiKunci(target);
   var mode = modeDemo || "keduanya";
   var daftar = stateDataset.dataTerurut;
   var n = daftar.length;
-  var ulangUkur = 200;
-
-  var hasilIteratif = null;
-  var hasilRekursif = null;
+  var ulang = 200;
+  var iter = null;
+  var rek = null;
 
   if (mode === "keduanya" || mode === "iteratif") {
-    hasilIteratif = binarySearchIteratif(daftar, target);
-    var t0 = performance.now();
-    for (var i = 0; i < ulangUkur; i++) {
-      binarySearchIteratif(daftar, target);
-    }
-    var t1 = performance.now();
-    hasilIteratif.waktuMs = (t1 - t0) / ulangUkur;
+    iter = binarySearchIteratif(daftar, targetCari);
+    iter.waktuMs = ukurRataWaktuDemo(function () { binarySearchIteratif(daftar, targetCari); }, ulang);
   }
-
   if (mode === "keduanya" || mode === "rekursif") {
-    hasilRekursif = binarySearchRekursif(daftar, target, 0, n - 1, 0, 1);
-    var t2 = performance.now();
-    for (var j = 0; j < ulangUkur; j++) {
-      binarySearchRekursif(daftar, target, 0, n - 1, 0, 1);
-    }
-    var t3 = performance.now();
-    hasilRekursif.waktuMs = (t3 - t2) / ulangUkur;
+    rek = binarySearchRekursif(daftar, targetCari, 0, n - 1, 0, 1);
+    rek.waktuMs = ukurRataWaktuDemo(function () { binarySearchRekursif(daftar, targetCari, 0, n - 1, 0, 1); }, ulang);
   }
 
-  var hasilUtama = hasilIteratif || hasilRekursif;
-  var itemDitemukan = hasilUtama.ditemukan ? daftar[hasilUtama.indeks] : null;
-
+  var utama = iter || rek;
   return {
     kueri: target,
     mode: mode,
@@ -330,87 +189,77 @@ function cariBeritaDemo(kueri, modeDemo) {
     kolomKunci: stateDataset.kolomKunci,
     batasTeoritis: hitungBatasTeoritis(n),
     maksPerbandingan: hitungMaksPerbandingan(n),
-    ditemukan: hasilUtama.ditemukan,
-    indeks: hasilUtama.indeks,
-    item: itemDitemukan,
-    iteratif: hasilIteratif,
-    rekursif: hasilRekursif
+    ditemukan: utama.ditemukan,
+    indeks: utama.indeks,
+    item: utama.ditemukan ? daftar[utama.indeks] : null,
+    iteratif: iter,
+    rekursif: rek
   };
 }
 
 function siapkanArrayUkuran(n) {
   var sumber = stateDataset.dataTerurut;
-  var panjangSumber = sumber.length;
-
-  if (n <= panjangSumber) {
-    return {
-      arrayUji: sumber.slice(0, n),
-      diperluas: false
-    };
+  if (n <= sumber.length) {
+    return { arrayUji: sumber.slice(0, n), diperluas: false };
   }
 
   var hasil = new Array(n);
-  var rasio = Math.ceil(n / panjangSumber);
-  var terisi = 0;
-
-  for (var i = 0; i < panjangSumber && terisi < n; i++) {
-    var itemAsli = sumber[i];
-    for (var sub = 0; sub < rasio && terisi < n; sub++) {
-      var akhiran = sub === 0 ? "" : " #" + String(sub).padStart(4, "0");
-      hasil[terisi] = {
-        judul: itemAsli.judul + akhiran,
-        kunciCari: itemAsli.kunciCari + akhiran
-      };
-      terisi++;
-    }
+  for (var i = 0; i < n; i++) {
+    var asal = sumber[i % sumber.length];
+    var putaran = Math.floor(i / sumber.length);
+    var akhiran = putaran === 0 ? "" : " #" + String(putaran).padStart(4, "0");
+    hasil[i] = { judul: asal.judul + akhiran, kunciCari: asal.kunciCari + akhiran };
   }
+  hasil.sort(function (a, b) { return bandingkanKunci(a.kunciCari, b.kunciCari); });
 
-  hasil.sort(function (a, b) {
-    return bandingkanKunci(a.kunciCari, b.kunciCari);
-  });
+  return { arrayUji: hasil, diperluas: true };
+}
 
+function buatDaftarTarget(skenario, arrayUji, jumlahUlang) {
+  var n = arrayUji.length;
+  var target = new Array(jumlahUlang);
+  if (skenario === "best") return target.fill(arrayUji[Math.floor((n - 1) / 2)].kunciCari);
+  if (skenario === "worst") return target.fill("zzzzzz__tidak_ada__" + n);
+  for (var i = 0; i < jumlahUlang; i++) {
+    target[i] = arrayUji[(i * 7919 + 104729) % n].kunciCari;
+  }
+  return target;
+}
+
+function ukurAlgoritma(daftarTarget, fn) {
+  var totalLangkah = 0;
+  var t0 = performance.now();
+  for (var i = 0; i < daftarTarget.length; i++) {
+    totalLangkah += fn(daftarTarget[i]).langkah;
+  }
+  var totalMs = performance.now() - t0;
   return {
-    arrayUji: hasil,
-    diperluas: true
+    rataWaktuMs: totalMs / daftarTarget.length,
+    rataLangkah: totalLangkah / daftarTarget.length
   };
 }
 
 function jalankanBenchmark(opsi) {
-  if (!stateDataset.sudahDimuat || stateDataset.dataTerurut.length === 0) {
+  if (!stateDataset.sudahDimuat || !stateDataset.dataTerurut.length) {
     throw new Error("Dataset belum dimuat. Unggah CSV pada Langkah 1 sebelum menjalankan benchmark.");
   }
 
   var mode = (opsi && opsi.mode) || "keduanya";
   var skenarioDipilih = (opsi && opsi.skenario) || "semua";
-  var jumlahUlang = parseInt(opsi && opsi.jumlahUlang, 10);
-  if (isNaN(jumlahUlang) || jumlahUlang < 1) {
-    jumlahUlang = 500;
-  }
-  if (jumlahUlang > 50000) {
-    jumlahUlang = 50000;
-  }
+  var jumlahUlang = Math.min(50000, Math.max(1, parseInt(opsi && opsi.jumlahUlang, 10) || 500));
 
-  var daftarUkuran = (opsi && Array.isArray(opsi.daftarUkuran) && opsi.daftarUkuran.length > 0)
+  var mentahUkuran = (opsi && Array.isArray(opsi.daftarUkuran) && opsi.daftarUkuran.length)
     ? opsi.daftarUkuran
     : [1, 10, 20, 50, 100, 500, 1000, 5000, 10000];
+  var ukuranUnik = Array.from(new Set(mentahUkuran.map(Number).filter(function (v) {
+    return Number.isInteger(v) && v >= 1;
+  }))).sort(function (a, b) { return a - b; });
 
-  var ukuranUnik = [];
-  for (var u = 0; u < daftarUkuran.length; u++) {
-    var val = parseInt(daftarUkuran[u], 10);
-    if (!isNaN(val) && val >= 1 && ukuranUnik.indexOf(val) === -1) {
-      ukuranUnik.push(val);
-    }
-  }
-  ukuranUnik.sort(function (a, b) { return a - b; });
-
-  if (ukuranUnik.length === 0) {
+  if (!ukuranUnik.length) {
     throw new Error("Masukkan minimal satu ukuran n yang valid (bilangan bulat >= 1).");
   }
 
-  var daftarSkenario = skenarioDipilih === "semua"
-    ? ["best", "average", "worst"]
-    : [skenarioDipilih];
-
+  var daftarSkenario = skenarioDipilih === "semua" ? ["best", "average", "worst"] : [skenarioDipilih];
   var hasilPerSkenario = {};
   var semuaBaris = [];
   var adaEkstrapolasi = false;
@@ -422,128 +271,62 @@ function jalankanBenchmark(opsi) {
     for (var k = 0; k < ukuranUnik.length; k++) {
       var n = ukuranUnik[k];
       var paket = siapkanArrayUkuran(n);
-      var arrayUji = paket.arrayUji;
-      if (paket.diperluas) {
-        adaEkstrapolasi = true;
-      }
+      var arr = paket.arrayUji;
+      if (paket.diperluas) adaEkstrapolasi = true;
 
-      var daftarTarget = new Array(jumlahUlang);
-      if (skenario === "best") {
-        var indeksTengah = Math.floor((n - 1) / 2);
-        var targetBest = arrayUji[indeksTengah].kunciCari;
-        for (var b = 0; b < jumlahUlang; b++) {
-          daftarTarget[b] = targetBest;
-        }
-      } else if (skenario === "worst") {
-        var targetWorst = "zzzzzz__tidak_ada_di_dataset__" + n;
-        for (var w = 0; w < jumlahUlang; w++) {
-          daftarTarget[w] = targetWorst;
-        }
-      } else {
-        for (var a = 0; a < jumlahUlang; a++) {
-          var idxAcak = (a * 7919 + 104729) % n;
-          daftarTarget[a] = arrayUji[idxAcak].kunciCari;
-        }
-      }
+      var target = buatDaftarTarget(skenario, arr, jumlahUlang);
+      binarySearchIteratif(arr, target[0]);
+      binarySearchRekursif(arr, target[0], 0, n - 1, 0, 1);
 
-      // Warm-up singkat agar mesin JS stabil
-      binarySearchIteratif(arrayUji, daftarTarget[0]);
-      binarySearchRekursif(arrayUji, daftarTarget[0], 0, n - 1, 0, 1);
+      var iter = ukurAlgoritma(target, function (t) { return binarySearchIteratif(arr, t); });
+      var rek = ukurAlgoritma(target, function (t) { return binarySearchRekursif(arr, t, 0, n - 1, 0, 1); });
 
-      var totalLangkahIter = 0;
-      var tMulaiIter = performance.now();
-      for (var r1 = 0; r1 < jumlahUlang; r1++) {
-        var resIter = binarySearchIteratif(arrayUji, daftarTarget[r1]);
-        totalLangkahIter += resIter.langkah;
-      }
-      var tSelesaiIter = performance.now();
-
-      var totalLangkahRek = 0;
-      var totalKedalamanRek = 0;
-      var tMulaiRek = performance.now();
-      for (var r2 = 0; r2 < jumlahUlang; r2++) {
-        var resRek = binarySearchRekursif(arrayUji, daftarTarget[r2], 0, n - 1, 0, 1);
-        totalLangkahRek += resRek.langkah;
-        totalKedalamanRek += resRek.kedalamanMaks;
-      }
-      var tSelesaiRek = performance.now();
-
-      var totalWaktuIterMs = tSelesaiIter - tMulaiIter;
-      var totalWaktuRekMs = tSelesaiRek - tMulaiRek;
-      var waktuIterMs = totalWaktuIterMs / jumlahUlang;
-      var waktuRekMs = totalWaktuRekMs / jumlahUlang;
-      var langkahIter = totalLangkahIter / jumlahUlang;
-      var langkahRek = totalLangkahRek / jumlahUlang;
-      var kedalamanRek = totalKedalamanRek / jumlahUlang;
-      var selisihMs = waktuIterMs - waktuRekMs;
-
-      var barisObj = {
+      var baris = {
         skenario: skenario,
         n: n,
-        diperluas: paket.diperluas,
         batasTeoritis: hitungBatasTeoritis(n),
-        maksTeoritis: hitungMaksPerbandingan(n),
-        langkahIteratif: langkahIter,
-        langkahRekursif: langkahRek,
-        kedalamanIteratif: 1,
-        kedalamanRekursif: kedalamanRek,
-        waktuIteratifMs: waktuIterMs,
-        waktuRekursifMs: waktuRekMs,
-        totalWaktuIteratifMs: totalWaktuIterMs,
-        totalWaktuRekursifMs: totalWaktuRekMs,
-        selisihWaktuMs: selisihMs
+        langkahIteratif: iter.rataLangkah,
+        langkahRekursif: rek.rataLangkah,
+        waktuIteratifMs: iter.rataWaktuMs,
+        waktuRekursifMs: rek.rataWaktuMs
       };
-
-      barisSkenario.push(barisObj);
-      semuaBaris.push(barisObj);
+      barisSkenario.push(baris);
+      semuaBaris.push(baris);
     }
-
     hasilPerSkenario[skenario] = barisSkenario;
   }
 
-  var jumlahIterLebihCepat = 0;
-  var jumlahRekLebihCepat = 0;
-  var akumulasiIterMs = 0;
-  var akumulasiRekMs = 0;
-  var akumulasiLangkah = 0;
+  var iterLebihCepat = 0;
+  var totalIterMs = 0;
+  var totalRekMs = 0;
+  var totalLangkah = 0;
 
   for (var x = 0; x < semuaBaris.length; x++) {
-    var row = semuaBaris[x];
-    akumulasiIterMs += row.waktuIteratifMs;
-    akumulasiRekMs += row.waktuRekursifMs;
-    akumulasiLangkah += row.langkahIteratif;
-    if (row.selisihWaktuMs < -0.000001) {
-      jumlahIterLebihCepat++;
-    } else if (row.selisihWaktuMs > 0.000001) {
-      jumlahRekLebihCepat++;
-    }
+    var b = semuaBaris[x];
+    totalIterMs += b.waktuIteratifMs;
+    totalRekMs += b.waktuRekursifMs;
+    totalLangkah += b.langkahIteratif;
+    if (b.waktuIteratifMs - b.waktuRekursifMs < -0.000001) iterLebihCepat++;
   }
 
-  var rataIterMs = akumulasiIterMs / semuaBaris.length;
-  var rataRekMs = akumulasiRekMs / semuaBaris.length;
-  var selisihPersen = rataRekMs > 0
-    ? ((rataRekMs - rataIterMs) / rataRekMs) * 100
-    : 0;
+  var rataIter = totalIterMs / semuaBaris.length;
+  var rataRek = totalRekMs / semuaBaris.length;
 
   return {
     waktuDijalankan: new Date().toLocaleString("id-ID"),
     mode: mode,
-    skenarioDipilih: skenarioDipilih,
     daftarSkenario: daftarSkenario,
-    daftarUkuran: ukuranUnik,
     jumlahUlang: jumlahUlang,
     ukuranDatasetAsli: stateDataset.rawCount,
     adaEkstrapolasi: adaEkstrapolasi,
     hasilPerSkenario: hasilPerSkenario,
-    semuaBaris: semuaBaris,
     ringkasan: {
       totalPengukuran: semuaBaris.length,
-      rataWaktuIteratifMs: rataIterMs,
-      rataWaktuRekursifMs: rataRekMs,
-      rataLangkah: akumulasiLangkah / semuaBaris.length,
-      jumlahIterLebihCepat: jumlahIterLebihCepat,
-      jumlahRekLebihCepat: jumlahRekLebihCepat,
-      keunggulanIteratifPersen: selisihPersen,
+      rataWaktuIteratifMs: rataIter,
+      rataWaktuRekursifMs: rataRek,
+      rataLangkah: totalLangkah / semuaBaris.length,
+      jumlahIterLebihCepat: iterLebihCepat,
+      keunggulanIteratifPersen: rataRek > 0 ? ((rataRek - rataIter) / rataRek) * 100 : 0,
       nTerbesar: ukuranUnik[ukuranUnik.length - 1]
     }
   };
@@ -551,30 +334,18 @@ function jalankanBenchmark(opsi) {
 
 function buatContohCSVBerita(jumlahBaris) {
   var total = jumlahBaris || 5000;
-  var kategoriDaftar = ["Ekonomi", "Teknologi", "Pendidikan", "Nasional", "Sains", "Infrastruktur", "Kesehatan"];
-  var topikDaftar = [
-    "Transformasi Digital UMKM",
-    "Pengembangan Infrastruktur Riset",
-    "Inovasi Kecerdasan Buatan",
-    "Kebijakan Energi Terbarukan",
-    "Optimalisasi Jaringan Logistik",
-    "Penguatan Literasi Data Mahasiswa",
-    "Modernisasi Sistem Transportasi Publik",
-    "Ekspor Komoditas Industri Kreatif",
-    "Keamanan Siber Sektor Akademik",
-    "Efisiensi Komputasi Skala Besar"
+  var kategori = ["Ekonomi", "Teknologi", "Pendidikan", "Nasional", "Sains", "Infrastruktur", "Kesehatan"];
+  var topik = [
+    "Transformasi Digital UMKM", "Pengembangan Infrastruktur Riset", "Inovasi Kecerdasan Buatan",
+    "Kebijakan Energi Terbarukan", "Optimalisasi Jaringan Logistik", "Penguatan Literasi Data Mahasiswa"
   ];
-  var kotaDaftar = ["Bandung", "Jakarta", "Yogyakarta", "Surabaya", "Semarang", "Medan", "Makassar", "Malang"];
+  var kota = ["Bandung", "Jakarta", "Yogyakarta", "Surabaya", "Semarang", "Medan", "Makassar", "Malang"];
 
   var baris = ["id,judul,kategori,tanggal"];
   for (var i = 1; i <= total; i++) {
-    var topik = topikDaftar[(i * 7) % topikDaftar.length];
-    var kota = kotaDaftar[(i * 11) % kotaDaftar.length];
-    var kategori = kategoriDaftar[(i * 3) % kategoriDaftar.length];
-    var hari = String((i % 28) + 1).padStart(2, "0");
-    var bulan = String(((i * 5) % 12) + 1).padStart(2, "0");
-    var judul = topik + " di " + kota + " Edisi " + String(i).padStart(5, "0");
-    baris.push(i + ",\"" + judul + "\"," + kategori + ",2026-" + bulan + "-" + hari);
+    var judul = topik[(i * 7) % topik.length] + " di " + kota[(i * 11) % kota.length] + " Edisi " + String(i).padStart(5, "0");
+    var tgl = "2026-" + String(((i * 5) % 12) + 1).padStart(2, "0") + "-" + String((i % 28) + 1).padStart(2, "0");
+    baris.push(i + ",\"" + judul + "\"," + kategori[(i * 3) % kategori.length] + "," + tgl);
   }
   return baris.join("\n");
 }
