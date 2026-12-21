@@ -45,7 +45,12 @@ function binarySearchIteratif(daftar, target) {
   return { indeks: -1, ditemukan: false, langkah: langkah, kedalamanMaks: 1 };
 }
 
-function binarySearchRekursif(daftar, target, kiri = 0, kanan = daftar.length - 1, langkah = 0, kedalaman = 1) {
+function binarySearchRekursif(daftar, target) {
+  var kiri = 0;
+  var kanan = daftar.length - 1;
+  var langkah = 0;
+  var kedalaman = 1;
+  
   if (kiri > kanan) {
     return { indeks: -1, ditemukan: false, langkah: langkah, kedalamanMaks: kedalaman };
   }
